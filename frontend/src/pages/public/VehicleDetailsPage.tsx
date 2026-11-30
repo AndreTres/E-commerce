@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/errors'
+import { createSale } from '../../api/salesApi'
 import { getVehicle } from '../../api/vehiclesApi'
 import { useAuth } from '../../auth/AuthContext'
 import {
@@ -8,17 +9,39 @@ import {
   LoadingMessage,
 } from '../../components/feedback/AsyncFeedback'
 import { VehicleStatusBadge } from '../../components/vehicles/VehicleStatusBadge'
+import {
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+  type PaymentMethod,
+} from '../../types/sale'
 import type { Vehicle } from '../../types/vehicle'
 import { formatCurrency, formatMileage } from '../../utils/format'
 
+function getPurchaseErrorMessage(err: unknown): string {
+  if (!(err instanceof ApiError)) {
+    return 'Não foi possível registrar a compra.'
+  }
+  if (err.status === 409) {
+    return 'Este veículo não está mais disponível para compra.'
+  }
+  if (err.status === 422) {
+    return 'Revise os dados da compra e tente novamente.'
+  }
+  return err.detail
+}
+
 export function VehicleDetailsPage() {
   const { vehicleId } = useParams<{ vehicleId: string }>()
-  const { user } = useAuth()
+  const navigate = useNavigate()
+  const { user, clienteId, getAccessToken } = useAuth()
 
   const [vehicle, setVehicle] = useState<Vehicle | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('PIX')
+  const [purchaseError, setPurchaseError] = useState<string | null>(null)
+  const [submittingPurchase, setSubmittingPurchase] = useState(false)
 
   const loadVehicle = useCallback(async () => {
     if (!vehicleId) {
@@ -53,6 +76,42 @@ export function VehicleDetailsPage() {
   useEffect(() => {
     void loadVehicle()
   }, [loadVehicle])
+
+  async function handlePurchase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!vehicle || vehicle.status !== 'DISPONIVEL') {
+      setPurchaseError('Este veículo não está mais disponível para compra.')
+      return
+    }
+
+    if (!clienteId) {
+      setPurchaseError(
+        'Sua conta não está vinculada a um cadastro de cliente. Contate a concessionária.',
+      )
+      return
+    }
+
+    const token = getAccessToken()
+    if (!token) {
+      setPurchaseError('Sua sessão expirou. Entre novamente para continuar.')
+      return
+    }
+
+    setSubmittingPurchase(true)
+    setPurchaseError(null)
+    try {
+      const sale = await createSale(
+        { veiculo_id: vehicle.id, forma_pagamento: paymentMethod },
+        token,
+      )
+      navigate(`/account/purchases/${sale.id}`)
+    } catch (err) {
+      setPurchaseError(getPurchaseErrorMessage(err))
+    } finally {
+      setSubmittingPurchase(false)
+    }
+  }
 
   if (loading) {
     return <LoadingMessage label="Carregando veículo…" />
@@ -131,8 +190,9 @@ export function VehicleDetailsPage() {
           <section className="vehicle-detail__actions" aria-label="Próximos passos">
             {isAvailable ? (
               <p>
-                Este veículo está disponível no estoque. Compra, test drive e simulação
-                de financiamento exigem conta de cliente.
+                {isClient
+                  ? 'Este veículo está disponível. Selecione a forma de pagamento para registrar sua compra.'
+                  : 'Este veículo está disponível no estoque. Compra, test drive e simulação de financiamento exigem conta de cliente.'}
               </p>
             ) : (
               <p className="text-muted">
@@ -142,15 +202,58 @@ export function VehicleDetailsPage() {
             )}
 
             {!user ? (
-              <Link to="/login" className="btn-primary btn-primary--inline">
+              <Link
+                to="/login"
+                state={{ from: `/vehicles/${vehicle.id}` }}
+                className="btn-primary btn-primary--inline"
+              >
                 Entrar para continuar
               </Link>
             ) : null}
 
-            {user && isClient && isAvailable ? (
-              <p className="text-muted">
-                Você está autenticado como cliente. Os fluxos de compra, test drive e
-                financiamento serão habilitados em breve.
+            {user && isClient && isAvailable && clienteId ? (
+              <form className="test-drive-form" onSubmit={handlePurchase}>
+                <div className="form-field">
+                  <label htmlFor="purchase-payment-method">Forma de pagamento</label>
+                  <select
+                    id="purchase-payment-method"
+                    value={paymentMethod}
+                    onChange={(event) =>
+                      setPaymentMethod(event.target.value as PaymentMethod)
+                    }
+                    disabled={submittingPurchase}
+                    required
+                  >
+                    {PAYMENT_METHODS.map((method) => (
+                      <option key={method} value={method}>
+                        {PAYMENT_METHOD_LABELS[method]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="text-muted">
+                  A solicitação será registrada como pendente. Nenhuma cobrança será
+                  processada nesta etapa.
+                </p>
+                {purchaseError ? (
+                  <p className="form-error" role="alert">
+                    {purchaseError}
+                  </p>
+                ) : null}
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  disabled={submittingPurchase}
+                >
+                  {submittingPurchase ? 'Registrando compra…' : 'Comprar veículo'}
+                </button>
+              </form>
+            ) : null}
+
+            {user && isClient && isAvailable && !clienteId ? (
+              <p className="form-error" role="alert">
+                Sua conta não está vinculada a um cadastro de cliente. Contate a
+                concessionária para realizar a compra.
               </p>
             ) : null}
 

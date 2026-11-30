@@ -198,8 +198,8 @@ fluxo, registre o status inicial, os dados enviados e o resultado esperado.
 4. Limpe os filtros e confirme que a listagem completa volta.
 5. Abra um veiculo e confira marca, modelo, ano, cor, preco, quilometragem, status
    e descricao.
-6. Confira que a ficha informa que compra, test drive e financiamento exigem conta
-   de cliente.
+6. Entre como cliente e confira que a ficha de um veiculo disponivel permite
+   selecionar forma de pagamento e registrar uma solicitacao de compra.
 7. Para veiculo sem acesso por listagem, tente abrir o `/vehicles/:vehicleId` de um
    ID conhecido e confirme que status nao permitido pelo catalogo nao e anunciado
    como apenas disponivel.
@@ -226,9 +226,17 @@ Entre como `CLIENT`.
 4. Abra uma venda concluida ou em andamento e confira cliente, veiculo, valor,
    pagamento e observacoes.
 5. Confirme que o cliente nao consegue ver vendas de outro perfil/cliente.
+6. No catalogo, abra um veiculo disponivel, selecione uma forma de pagamento e
+   clique em Comprar veiculo.
+7. Confirme o estado de processamento, depois confira os detalhes da venda
+   registrada como PENDENTE, com o veiculo, valor e forma de pagamento escolhidos.
+8. Retorne a Minhas compras e confirme que a venda aparece no historico.
+9. Tente comprar um veiculo que deixou de estar disponivel e confirme a mensagem
+   de erro; confirme tambem que nao e possivel comprar sem perfil de cliente.
 
-O frontend nao possui cadastro publico de vendas nesta versao. Cadastros adicionais
-e pagamentos podem ser preparados pela API de desenvolvimento em `/docs`.
+A compra registra uma solicitacao pendente; nao processa cobranca nem cria
+automaticamente um pagamento. Novas vendas podem ser preparadas pela API de
+desenvolvimento em `/docs`.
 
 ### 5. Test drives
 

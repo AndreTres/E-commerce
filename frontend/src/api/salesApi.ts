@@ -1,6 +1,6 @@
 import type { Sale, SaleStatus } from '../types/sale'
 import { apiRequest } from './httpClient'
-import type { SaleResponseBody } from './types/sale'
+import type { SaleCreateRequestBody, SaleResponseBody } from './types/sale'
 
 function mapSale(dto: SaleResponseBody): Sale {
   return {
@@ -57,6 +57,18 @@ export async function listSales(
     token,
   })
   return data.map(mapSale)
+}
+
+export async function createSale(
+  payload: SaleCreateRequestBody,
+  token: string,
+): Promise<Sale> {
+  const data = await apiRequest<SaleResponseBody>('/api/sales', {
+    method: 'POST',
+    body: payload,
+    token,
+  })
+  return mapSale(data)
 }
 
 export async function getSale(saleId: string, token: string): Promise<Sale> {

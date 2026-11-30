@@ -28,3 +28,8 @@ export type SaleResponseBody = {
   cliente: SaleClientSummaryBody
   veiculo: SaleVehicleSummaryBody
 }
+
+export type SaleCreateRequestBody = {
+  veiculo_id: string
+  forma_pagamento: PaymentMethod
+}
